@@ -1120,6 +1120,12 @@
             color: var(--green-dark);
         }
 
+        .alert-warning {
+            border: 1px solid #fcd9a6;
+            background: #fff7e6;
+            color: #854d0e;
+        }
+
         .alert-danger {
             border: 1px solid #fecaca;
             background: #fef2f2;
@@ -1322,10 +1328,10 @@
     $sudahDiterbitkan = (bool) $surat;
     $hasilDiterima = $hasil?->status === 'Diterima';
     $urlSuratTersimpan = ($surat && !empty($surat->file_path))
-        ? \Illuminate\Support\Facades\Storage::disk('public')->url($surat->file_path)
+        ? route('admin-upt.surat-penerimaan.file', $surat->id_surat)
         : null;
     $namaFileTersimpan = ($surat && !empty($surat->file_path))
-        ? basename($surat->file_path)
+        ? ($surat->nama_berkas ?: basename($surat->file_path))
         : ('Surat_Penerimaan_' . \Illuminate\Support\Str::slug($namaPeserta, '_') . '.pdf');
 @endphp
 
@@ -1439,6 +1445,12 @@
             @if(session('success'))
                 <div class="alert alert-success">
                     {{ session('success') }}
+                </div>
+            @endif
+
+            @if(session('warning'))
+                <div class="alert alert-warning" role="alert">
+                    {{ session('warning') }}
                 </div>
             @endif
 
@@ -1730,11 +1742,15 @@
                                    id="notifikasi"
                                    name="kirim_notifikasi"
                                    value="1"
-                                   {{ old('kirim_notifikasi', 1) ? 'checked' : '' }}>
+                                   required
+                                   {{ old('kirim_notifikasi') ? 'checked' : '' }}>
                             <label for="notifikasi">
                                 Notifikasi email otomatis: surat penerimaan dapat diunduh di portal peserta dan tautan unduh dikirim ke email peserta.
                             </label>
                         </div>
+                        @error('kirim_notifikasi')
+                            <div class="error" role="alert">{{ $message }}</div>
+                        @enderror
 
                         <div class="submit-stack">
                             <button type="submit"
@@ -1939,6 +1955,32 @@
 
         eligibility.addEventListener('change', updatePublishButton);
         updatePublishButton();
+    })();
+
+    (function () {
+        var notification = document.getElementById('notifikasi');
+        var publishButton = document.getElementById('submit-surat-btn');
+        if (!notification) return;
+
+        var warning = 'Silakan centang notifikasi email otomatis terlebih dahulu agar Surat Penerimaan dapat diterbitkan dan dikirim ke email peserta.';
+
+        notification.addEventListener('invalid', function () {
+            notification.setCustomValidity(warning);
+        });
+
+        notification.addEventListener('change', function () {
+            notification.setCustomValidity('');
+        });
+
+        if (publishButton) {
+            publishButton.addEventListener('click', function (event) {
+                if (notification.checked) return;
+
+                event.preventDefault();
+                notification.setCustomValidity(warning);
+                notification.reportValidity();
+            });
+        }
     })();
 
     function bindConfirmation(formId, dialogId, confirmButtonId, submitButtonId, processingText) {

@@ -218,7 +218,7 @@ class SuratKeteranganController extends Controller
         return $disk->download(
             $dokumen->file_path,
             $dokumen->nama_berkas
-                ?? basename($dokumen->file_path)
+                ?: basename($dokumen->file_path)
         );
     }
 

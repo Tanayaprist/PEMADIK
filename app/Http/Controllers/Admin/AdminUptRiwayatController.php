@@ -64,6 +64,7 @@ class AdminUptRiwayatController extends Controller
                     'tanggal_terbit' => $surat->tanggal_terbit,
                     'status' => 'Diterima',
                     'file_path' => $surat->file_path,
+                    'id_surat' => $surat->id_surat,
                 ];
             }
 

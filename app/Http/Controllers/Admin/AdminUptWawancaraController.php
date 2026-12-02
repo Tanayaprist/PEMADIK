@@ -32,10 +32,11 @@ class AdminUptWawancaraController extends Controller
             ->orderByDesc('tanggal_mulai')
             ->get();
 
-        // Nilai filter dari request.
-        $periodeId = $request->filled('periode')
-            ? $request->periode
-            : ($periodeAktif?->id_periode);
+        // Tampilkan seluruh periode secara bawaan; periode aktif tetap tersedia sebagai filter.
+        $periodeId = $request->input('periode');
+        if ($periodeId === null || $periodeId === '' || $periodeId === 'SEMUA') {
+            $periodeId = null;
+        }
 
         $jenjang = $request->input('jenjang', 'SEMUA');
         $status = $request->input('status', 'SEMUA');

@@ -1223,9 +1223,12 @@
                 <div id="advanced-filter" class="advanced-box">
                     <label for="periode_filter">Periode Magang:</label>
                     <select name="periode" id="periode_filter" class="filter-control" onchange="this.form.submit()">
+                        <option value="SEMUA" @selected($periodeId === null)>
+                            Semua Periode
+                        </option>
                         @foreach ($daftarPeriode as $periode)
                             <option value="{{ $periode->id_periode }}"
-                                @selected((int) $periodeId === (int) $periode->id_periode)>
+                                @selected($periodeId !== null && (int) $periodeId === (int) $periode->id_periode)>
                                 {{ $periode->nama_periode }}
                             </option>
                         @endforeach

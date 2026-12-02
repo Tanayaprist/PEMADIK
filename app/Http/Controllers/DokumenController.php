@@ -115,7 +115,9 @@ class DokumenController extends Controller
                 'icon' => $icon,
                 'max' => $jenis === 'Proposal' ? 5 : 2,
 
-                'file' => $file ? basename($file->file_path) : null,
+                'file' => $file
+                    ? ($file->nama_berkas ?: basename($file->file_path))
+                    : null,
 
                 // Ukuran dalam byte.
                 'ukuran' => $ukuran,
@@ -218,6 +220,10 @@ class DokumenController extends Controller
                 'dokumen-magang/' . $pengajuan->id_pengajuan,
                 'private'
             );
+            $namaBerkas = basename($berkas->getClientOriginalName());
+            if (strtolower(pathinfo($namaBerkas, PATHINFO_EXTENSION)) !== 'pdf') {
+                $namaBerkas = pathinfo($namaBerkas, PATHINFO_FILENAME) . '.pdf';
+            }
 
             if (!$pathBaru) {
                 throw new \RuntimeException('Private storage gagal menyimpan berkas.');
@@ -236,6 +242,7 @@ class DokumenController extends Controller
 
                 $dokumenLama->update([
                     'file_path' => $pathBaru,
+                    'nama_berkas' => $namaBerkas,
                     'tanggal_unggah' => now(),
                 ]);
 
@@ -247,6 +254,7 @@ class DokumenController extends Controller
                     'id_pengajuan' => $pengajuan->id_pengajuan,
                     'jenis_dokumen' => $validated['jenis_dokumen'],
                     'file_path' => $pathBaru,
+                    'nama_berkas' => $namaBerkas,
                     'tanggal_unggah' => now(),
                 ]);
             }
@@ -356,7 +364,8 @@ class DokumenController extends Controller
         );
 
         return Storage::disk('private')->response(
-            $dokumen->file_path
+            $dokumen->file_path,
+            $dokumen->nama_berkas ?: basename($dokumen->file_path)
         );
     }
 }

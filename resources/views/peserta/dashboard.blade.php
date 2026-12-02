@@ -1369,6 +1369,13 @@
     $tujuan = $pengajuan?->tujuan_magang;
     $jadwalWawancara = $jadwalWawancara ?? null; // satu jadwal aktif/terbaru yang dipilih controller
     $hasilSeleksi = $hasilSeleksi ?? null;
+    $jadwalWawancaraAktif = $jadwalWawancara?->status_pelaksanaan === 'Dijadwalkan';
+    $hasilSeleksiSudahKeluar = in_array(
+        data_get($hasilSeleksi, 'status'),
+        ['Diterima', 'Ditolak'],
+        true
+    );
+    $ditolakSaatVerifikasi = $status === 'Ditolak' && !$hasilSeleksiSudahKeluar;
     $suratPenerimaan = $suratPenerimaan ?? null;
     $laporanAkhir = $laporanAkhir ?? null;
     $sertifikat = $sertifikat ?? null;
@@ -1426,11 +1433,11 @@
         ['name' => 'Unggah Dokumen', 'icon' => 'doc',
          'sub' => ['done' => 'Berkas Lengkap', 'current' => 'Sedang Berlangsung', 'pending' => 'Unggah 4 Dokumen']],
         ['name' => 'Verifikasi Berkas', 'icon' => 'shield',
-         'sub' => ['done' => 'Lolos Seleksi Berkas', 'current' => 'Sedang Berlangsung', 'pending' => 'Menunggu Seleksi Dokumen']],
+         'sub' => ['done' => 'Selesai', 'current' => 'Sedang Berlangsung', 'pending' => 'Menunggu Seleksi Dokumen']],
         ['name' => 'Wawancara', 'icon' => 'user',
-         'sub' => ['done' => 'Wawancara Selesai', 'current' => 'Sedang Berlangsung', 'pending' => 'Jadwal Ditentukan']],
+         'sub' => ['done' => 'Wawancara Selesai', 'current' => 'Sedang Berlangsung', 'pending' => 'Menunggu Penjadwalan']],
         ['name' => 'Pengumuman Kelulusan', 'icon' => 'badge',
-         'sub' => ['done' => 'Sudah Diumumkan', 'current' => 'Sedang Berlangsung', 'pending' => 'Surat Keputusan Resmi']],
+         'sub' => ['done' => 'Sudah Diumumkan', 'current' => 'Sedang Berlangsung', 'pending' => 'Menunggu Pengumuman Resmi']],
     ];
 
     // -1 = belum ada pengajuan sama sekali
@@ -1444,18 +1451,26 @@
 
     $judulTahap = match ($status) {
         'Diajukan' => $sudahDikirim ? 'Sedang Menunggu Seleksi Dokumen' : 'Lengkapi Dokumen',
-        'Terverifikasi' => 'Berkas Telah Terverifikasi',
-        'Wawancara' => 'Tahap Wawancara',
-        'Diterima' => 'Anda Dinyatakan Diterima',
-        'Ditolak' => 'Hasil Seleksi Telah Keluar',
+        'Terverifikasi' => $jadwalWawancaraAktif
+            ? 'Jadwal Wawancara Telah Ditentukan'
+            : 'Menunggu Penjadwalan Wawancara',
+        'Wawancara' => $jadwalWawancaraAktif
+            ? 'Jadwal Wawancara Telah Ditentukan'
+            : 'Tahap Wawancara',
+        'Diterima' => $hasilSeleksiSudahKeluar
+            ? 'Anda Dinyatakan Diterima'
+            : 'Menunggu Pengumuman Resmi',
+        'Ditolak' => $hasilSeleksiSudahKeluar
+            ? 'Hasil Seleksi Telah Keluar'
+            : 'Berkas Tidak Lolos Verifikasi',
         default => 'Status Pendaftaran',
     };
 
     $nomorTahap = match ($status) {
         'Diajukan' => $sudahDikirim ? 3 : 2,
-        'Terverifikasi' => 3,
-        'Wawancara' => 4,
-        'Diterima', 'Ditolak' => 5,
+        'Terverifikasi', 'Wawancara' => 4,
+        'Diterima' => $hasilSeleksiSudahKeluar ? 5 : 4,
+        'Ditolak' => $hasilSeleksiSudahKeluar ? 5 : 3,
         default => 1,
     };
 
@@ -1635,21 +1650,30 @@
                                     $kelas = $i < $tahapAktif
                                         ? 'done'
                                         : ($i === $tahapAktif
-                                            ? ($status === 'Ditolak' ? 'fail' : 'current')
+                                            ? ($ditolakSaatVerifikasi ? 'fail' : 'current')
                                             : '');
 
-                                    // Setelah diterima, seluruh langkah selesai.
-                                    if ($status === 'Diterima') {
+                                    if ($hasilSeleksiSudahKeluar) {
                                         $kelas = 'done';
+                                    } elseif ($ditolakSaatVerifikasi && $i === 2) {
+                                        $kelas = 'fail';
                                     }
 
                                     $ikon = $kelas === 'done'
                                         ? 'check'
                                         : ($kelas === 'fail' ? 'x' : $step['icon']);
 
+                                    $teksAktif = match ($i) {
+                                        3 => $jadwalWawancaraAktif
+                                            ? 'Jadwal Wawancara Telah Ditentukan'
+                                            : 'Menunggu Penjadwalan',
+                                        4 => 'Menunggu Pengumuman Resmi',
+                                        default => $step['sub']['current'],
+                                    };
+
                                     $subTeks = match ($kelas) {
                                         'done' => $step['sub']['done'],
-                                        'current' => $step['sub']['current'],
+                                        'current' => $teksAktif,
                                         'fail' => 'Tidak Lolos',
                                         default => $step['sub']['pending'],
                                     };

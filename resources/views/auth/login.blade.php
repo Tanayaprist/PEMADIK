@@ -258,6 +258,20 @@
             cursor: pointer;
         }
 
+        .forgot-password-link {
+            align-self: flex-end;
+            margin-top: -6px;
+            color: var(--blue);
+            font-size: 11px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .forgot-password-link:hover {
+            color: var(--blue-hover);
+            text-decoration: underline;
+        }
+
         /* TOMBOL */
         .login-submit {
             display: flex;
@@ -481,6 +495,11 @@
 
                             </div>
                         </div>
+
+                        <a class="forgot-password-link"
+                           href="{{ route('password.request', ['from' => 'peserta']) }}">
+                            Lupa kata sandi?
+                        </a>
 
                         <label class="login-remember">
                             <input

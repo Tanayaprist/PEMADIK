@@ -1584,7 +1584,7 @@
 
                                     <td>
                                         @if (!empty($arsip['file_path']))
-                                            <a href="{{ \Illuminate\Support\Facades\Storage::disk('public')->url($arsip['file_path']) }}"
+                                            <a href="{{ route('admin-upt.surat-penerimaan.file', $arsip['id_surat']) }}"
                                                target="_blank"
                                                rel="noopener noreferrer"
                                                class="action-link action-doc">

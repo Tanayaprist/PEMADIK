@@ -17,6 +17,7 @@ class Dokumen extends Model
         'id_pengajuan',
         'jenis_dokumen',
         'file_path',
+        'nama_berkas',
         'tanggal_unggah',
     ];
 

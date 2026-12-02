@@ -364,6 +364,16 @@
             font-weight: 600;
         }
 
+        .flash-warning {
+            padding: 11px 14px;
+            border: 1px solid #fcd9a6;
+            border-radius: 8px;
+            background: #fff7e6;
+            color: #854d0e;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
         /* SUMMARY CARDS */
         .summary-grid {
             display: grid;
@@ -1262,6 +1272,12 @@
             @if (session('success'))
                 <div class="flash-success" role="status" aria-live="polite">
                     {{ session('success') }}
+                </div>
+            @endif
+
+            @if (session('warning'))
+                <div class="flash-warning" role="alert">
+                    {{ session('warning') }}
                 </div>
             @endif
 

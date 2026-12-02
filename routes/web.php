@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Route;
 
 use App\Http\Controllers\Auth\PesertaAuthController;
 use App\Http\Controllers\Auth\PetugasAuthController;
+use App\Http\Controllers\Auth\PasswordResetController;
 
 // ======================================================
 // CONTROLLERS PESERTA
@@ -65,6 +66,25 @@ Route::get('/login', [PesertaAuthController::class, 'showLogin'])
 
 Route::post('/login', [PesertaAuthController::class, 'login'])
     ->name('login.process');
+
+// Reset kata sandi bersama untuk peserta dan petugas.
+Route::get('/forgot-password', [PasswordResetController::class, 'create'])
+    ->name('password.request');
+
+Route::post('/forgot-password', [PasswordResetController::class, 'sendResetLink'])
+    ->middleware('throttle:5,1')
+    ->name('password.email');
+
+Route::get('/reset-password/{accountType}/{account}/{token}', [PasswordResetController::class, 'showResetForm'])
+    ->whereIn('accountType', ['peserta', 'petugas'])
+    ->whereNumber('account')
+    ->name('password.reset');
+
+Route::post('/reset-password/{accountType}/{account}/{token}', [PasswordResetController::class, 'reset'])
+    ->middleware('throttle:5,1')
+    ->whereIn('accountType', ['peserta', 'petugas'])
+    ->whereNumber('account')
+    ->name('password.update');
 
 // Logout
 Route::post('/logout', [PesertaAuthController::class, 'logout'])
@@ -271,6 +291,9 @@ Route::middleware([
     // Surat penerimaan
     Route::get('/surat-penerimaan', [AdminUptSuratPenerimaanController::class, 'index'])
         ->name('surat-penerimaan');
+
+    Route::get('/surat-penerimaan/{id}/file', [AdminUptSuratPenerimaanController::class, 'lihatFile'])
+        ->name('surat-penerimaan.file');
 
     Route::get('/surat-penerimaan/{id}/kelola', [AdminUptSuratPenerimaanController::class, 'create'])
         ->name('surat-penerimaan.create');

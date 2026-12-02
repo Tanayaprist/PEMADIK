@@ -122,7 +122,8 @@ class AdminPusatVerifikasiController extends Controller
         );
 
         return Storage::disk('private')->response(
-            $dokumen->file_path
+            $dokumen->file_path,
+            $dokumen->nama_berkas ?: basename($dokumen->file_path)
         );
     }
 

@@ -3,10 +3,15 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\Pengajuan;
+use App\Mail\SuratPenerimaanDiterbitkan;
 use App\Models\HasilSeleksi;
+use App\Models\Pengajuan;
+use App\Models\SuratPenerimaan;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
 
 class AdminUptSuratPenerimaanController extends Controller
@@ -144,6 +149,24 @@ class AdminUptSuratPenerimaanController extends Controller
     }
 
     /**
+     * Menampilkan file Surat Penerimaan dengan nama unduhan aslinya.
+     */
+    public function lihatFile($id)
+    {
+        $surat = SuratPenerimaan::whereHas('pengajuan', function ($query) {
+            $query->where('tujuan_magang', 'UPT TIKP');
+        })->findOrFail($id);
+
+        $disk = Storage::disk('public');
+        abort_unless($disk->exists($surat->file_path), 404);
+
+        return $disk->response(
+            $surat->file_path,
+            $surat->nama_berkas ?: basename($surat->file_path)
+        );
+    }
+
+    /**
      * Menetapkan peserta diterima dan menerbitkan Surat Penerimaan.
      */
     public function store(Request $request, $id)
@@ -160,6 +183,9 @@ class AdminUptSuratPenerimaanController extends Controller
             'tanggal_terbit' => ['required', 'date'],
             'pejabat_penandatangan' => ['required', 'string', 'max:255'],
             'file_surat' => ['required', 'file', 'mimes:pdf', 'max:5120'],
+            'kirim_notifikasi' => ['accepted'],
+        ], [
+            'kirim_notifikasi.accepted' => 'Silakan centang notifikasi email otomatis terlebih dahulu agar Surat Penerimaan dapat diterbitkan dan dikirim ke email peserta.',
         ]);
 
         // Pastikan peserta memiliki jadwal wawancara yang belum dibatalkan.
@@ -191,6 +217,10 @@ class AdminUptSuratPenerimaanController extends Controller
             'surat-penerimaan',
             'public'
         );
+        $namaBerkas = basename($request->file('file_surat')->getClientOriginalName());
+        if (strtolower(pathinfo($namaBerkas, PATHINFO_EXTENSION)) !== 'pdf') {
+            $namaBerkas = pathinfo($namaBerkas, PATHINFO_FILENAME) . '.pdf';
+        }
 
         try {
             DB::transaction(function () use (
@@ -198,7 +228,8 @@ class AdminUptSuratPenerimaanController extends Controller
                 $jadwal,
                 $admin,
                 $validated,
-                $filePath
+                $filePath,
+                $namaBerkas
             ) {
                 HasilSeleksi::updateOrCreate(
                     ['id_pengajuan' => $pengajuan->id_pengajuan],
@@ -226,6 +257,7 @@ class AdminUptSuratPenerimaanController extends Controller
                     'pejabat_penandatangan' => $validated['pejabat_penandatangan'],
                     'id_petugas_unggah' => $admin->id_petugas,
                     'file_path' => $filePath,
+                    'nama_berkas' => $namaBerkas,
                     'tanggal_unggah' => now(),
                 ]);
             });
@@ -234,9 +266,38 @@ class AdminUptSuratPenerimaanController extends Controller
             throw $e;
         }
 
+        $statusEmail = 'Surat Penerimaan berhasil diterbitkan dan email notifikasi berhasil dikirim ke peserta.';
+
+        try {
+            $peserta = $pengajuan->peserta;
+
+            if (!$peserta || blank($peserta->email)) {
+                throw new \RuntimeException('Alamat email peserta tidak tersedia.');
+            }
+
+            Mail::mailer('smtp')
+                ->to($peserta->email)
+                ->send(new SuratPenerimaanDiterbitkan(
+                    namaPeserta: $peserta->nama,
+                    nomorSurat: $validated['nomor_surat'],
+                    tanggalTerbit: Carbon::parse($validated['tanggal_terbit'])->format('d-m-Y'),
+                    urlSurat: route('peserta.surat-keterangan.lihat', 'surat-penerimaan')
+                ));
+        } catch (\Throwable $e) {
+            Log::error('Surat Penerimaan berhasil diterbitkan, tetapi email notifikasi gagal dikirim.', [
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'exception' => $e,
+            ]);
+
+            return redirect()
+                ->route('admin-upt.surat-penerimaan')
+                ->with('success', 'Surat Penerimaan berhasil diterbitkan dan peserta ditetapkan Diterima.')
+                ->with('warning', 'Surat berhasil diterbitkan, tetapi email notifikasi gagal dikirim. Periksa konfigurasi SMTP dan log aplikasi.');
+        }
+
         return redirect()
             ->route('admin-upt.surat-penerimaan')
-            ->with('success', 'Surat Penerimaan berhasil diterbitkan dan peserta ditetapkan Diterima.');
+            ->with('success', $statusEmail);
     }
 
     /**

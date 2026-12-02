@@ -335,7 +335,12 @@
 
         .password-requirements ul {
             margin: 0;
-            padding-left: 18px;
+            padding-left: 0;
+            list-style: none;
+        }
+
+        .password-requirements li::before {
+            content: "- ";
         }
 
         /* TOMBOL */
@@ -521,7 +526,7 @@
                                 <input id="nik" name="nik" type="text"
                                        value="{{ old('nik') }}"
                                        placeholder="Masukkan 16 digit NIK"
-                                       maxlength="16" inputmode="numeric"
+                                       minlength="16" maxlength="16" inputmode="numeric"
                                        pattern="[0-9]{16}"
                                        title="NIK harus 16 digit angka" required>
                                 @error('nik')
@@ -534,7 +539,10 @@
                                 <input id="no_telepon" name="no_telepon" type="tel"
                                        value="{{ old('no_telepon') }}"
                                        placeholder="08xxxxxxxxxx"
-                                       autocomplete="tel" inputmode="tel" required>
+                                       minlength="10" maxlength="13"
+                                       pattern="[0-9]{10,13}"
+                                       title="Nomor WhatsApp/Telepon harus 10–13 digit angka"
+                                       autocomplete="tel" inputmode="numeric" required>
                                 @error('no_telepon')
                                     <div class="field-error">{{ $message }}</div>
                                 @enderror
@@ -729,12 +737,13 @@
                                     <p class="password-requirements-title">Persyaratan kata sandi:</p>
                                     <ul>
                                         <li>Minimal 8 karakter.</li>
-                                        <li>Konfirmasi kata sandi harus sama.</li>
-                                        <li>Huruf besar/kecil, angka, dan karakter khusus tidak diwajibkan.</li>
+                                        <li>Mengandung huruf besar dan kecil.</li>
+                                        <li>Mengandung angka.</li>
+                                        <li>Mengandung karakter khusus (contoh: !, @, #, $).</li>
                                     </ul>
                                 </div>
                                 <p class="strength-text" id="strengthText" aria-live="polite">
-                                    Belum memenuhi minimal 8 karakter.
+                                    Belum memenuhi semua persyaratan kata sandi.
                                 </p>
 
                                 @error('password')
@@ -759,10 +768,6 @@
                                             <circle cx="12" cy="12" r="3"></circle>
                                         </svg>
                                     </button>
-                                </div>
-
-                                <div class="field-error" id="confirmError" hidden>
-                                    Konfirmasi kata sandi tidak sama.
                                 </div>
 
                                 @error('password_confirmation')
@@ -806,48 +811,80 @@
             });
         });
 
+        [
+            {
+                input: document.getElementById('nik'),
+                maxLength: 16,
+                message: 'NIK harus terdiri dari tepat 16 digit angka (0–9).'
+            },
+            {
+                input: document.getElementById('no_telepon'),
+                maxLength: 13,
+                message: 'Nomor WhatsApp/Telepon harus terdiri dari 10 sampai 13 digit angka (0–9).'
+            }
+        ].forEach(function (field) {
+            field.input.addEventListener('input', function () {
+                var input = field.input;
+                var cursor = input.selectionStart === null
+                    ? input.value.length
+                    : input.selectionStart;
+                var digitsBeforeCursor = input.value.slice(0, cursor).replace(/[^0-9]/g, '');
+                var digits = input.value.replace(/[^0-9]/g, '').slice(0, field.maxLength);
+
+                if (input.value !== digits) {
+                    input.value = digits;
+                    var position = Math.min(digitsBeforeCursor.length, digits.length);
+                    input.setSelectionRange(position, position);
+                }
+
+                input.setCustomValidity('');
+            });
+
+            field.input.addEventListener('invalid', function () {
+                if (!field.input.validity.valueMissing) {
+                    field.input.setCustomValidity(field.message);
+                }
+            });
+        });
+
         // Indikator kekuatan kata sandi
         var password = document.getElementById('password');
         var confirmation = document.getElementById('password_confirmation');
         var fill = document.getElementById('strengthFill');
         var text = document.getElementById('strengthText');
-        var confirmError = document.getElementById('confirmError');
 
         password.addEventListener('input', function () {
             var v = password.value;
+            var requirements = [
+                v.length >= 8,
+                /[A-Z]/.test(v) && /[a-z]/.test(v),
+                /[0-9]/.test(v),
+                /[\p{P}\p{S}]/u.test(v)
+            ];
+            var met = requirements.filter(Boolean).length;
 
-            if (!v) {
-                fill.style.width = '0';
-                text.textContent = 'Belum memenuhi minimal 8 karakter.';
-                checkConfirm();
-                return;
-            }
-
-            if (v.length >= 8) {
-                fill.style.width = '100%';
-                fill.style.background = '#16a34a';
-                text.textContent = '✓ Minimal 8 karakter terpenuhi.';
-            } else {
-                fill.style.width = ((v.length / 8) * 100) + '%';
-                fill.style.background = '#c62828';
-                text.textContent = 'Belum memenuhi minimal 8 karakter (' + v.length + '/8).';
-            }
+            fill.style.width = ((met / requirements.length) * 100) + '%';
+            fill.style.background = met === requirements.length ? '#16a34a' : '#c62828';
+            text.textContent = met === requirements.length
+                ? '✓ Semua persyaratan kata sandi terpenuhi.'
+                : 'Memenuhi ' + met + ' dari ' + requirements.length + ' persyaratan kata sandi.';
             checkConfirm();
         });
 
         // Cek kecocokan konfirmasi kata sandi
         function checkConfirm() {
             var beda = confirmation.value !== '' && confirmation.value !== password.value;
-            confirmError.hidden = !beda;
+            confirmation.setCustomValidity(beda ? 'Konfirmasi kata sandi tidak sama.' : '');
         }
 
         confirmation.addEventListener('input', checkConfirm);
 
         // Cegah kirim ganda & pastikan konfirmasi sama
         document.getElementById('registerForm').addEventListener('submit', function (e) {
+            checkConfirm();
             if (confirmation.value !== password.value) {
                 e.preventDefault();
-                confirmError.hidden = false;
+                confirmation.reportValidity();
                 confirmation.focus();
                 return;
             }
@@ -861,6 +898,7 @@
     // Dropdown wilayah bertingkat (data: API wilayah Indonesia - emsifa.com)
     (function () {
         var API = 'https://www.emsifa.com/api-wilayah-indonesia/api';
+        var nameCollator = new Intl.Collator('id', { sensitivity: 'base' });
         var levels = [
             { el: document.getElementById('provinsi'),       path: function ()   { return 'provinces'; } },
             { el: document.getElementById('kabupaten_kota'), path: function (id) { return 'regencies/' + id; } },
@@ -897,6 +935,13 @@
             return opt && opt.dataset.id ? opt.dataset.id : null;
         }
 
+        function hasCurrentParent(i, parentId) {
+            if (i === 0) return true;
+
+            var parent = levels[i - 1].el;
+            return parent && parent.tagName === 'SELECT' && selectedId(parent) === parentId;
+        }
+
         // Isi satu level, lalu lanjut ke level berikutnya (memakai old() jika ada)
         function load(i, parentId, usePreset) {
             if (i >= levels.length) return Promise.resolve();
@@ -905,10 +950,14 @@
             if (!sel || sel.tagName !== 'SELECT') return Promise.resolve();
 
             return getJson(levels[i].path(parentId)).then(function (items) {
+                if (!hasCurrentParent(i, parentId)) return null;
+
                 var preset = usePreset ? sel.dataset.old : '';
                 reset(sel);
 
-                items.forEach(function (it) {
+                items.sort(function (a, b) {
+                    return nameCollator.compare(a.name, b.name);
+                }).forEach(function (it) {
                     var opt = new Option(it.name, it.name);
                     opt.dataset.id = it.id;
                     if (preset && it.name === preset) opt.selected = true;
@@ -920,6 +969,8 @@
                 var id = selectedId(sel);
                 return id ? load(i + 1, id, true) : null;
             }).catch(function () {
+                if (!hasCurrentParent(i, parentId)) return null;
+
                 for (var k = i; k < levels.length; k++) {
                     if (levels[k].el && levels[k].el.tagName === 'SELECT') fallback(levels[k].el);
                 }

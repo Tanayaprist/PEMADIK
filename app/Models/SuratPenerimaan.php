@@ -20,6 +20,7 @@ class SuratPenerimaan extends Model
         'pejabat_penandatangan',
         'id_petugas_unggah',
         'file_path',
+        'nama_berkas',
         'tanggal_unggah',
     ];
 

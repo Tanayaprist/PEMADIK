@@ -4,15 +4,20 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\PesertaMagang;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 
 class PesertaAuthController extends Controller
 {
+    private const DUPLICATE_EMAIL_MESSAGE = 'Email sudah terdaftar. Silakan masuk menggunakan akun Anda atau gunakan email lain.';
+
     /**
      * Menampilkan halaman registrasi peserta.
      */
@@ -32,10 +37,14 @@ class PesertaAuthController extends Controller
             'nik' => [
                 'required',
                 'string',
-                'size:16',
+                'regex:/\A[0-9]{16}\z/',
                 'unique:peserta_magang,nik',
             ],
-            'no_telepon' => ['required', 'string', 'max:255'],
+            'no_telepon' => [
+                'required',
+                'string',
+                'regex:/\A[0-9]{10,13}\z/',
+            ],
 
             // Alamat domisili
             'provinsi' => ['nullable', 'string'],
@@ -58,42 +67,71 @@ class PesertaAuthController extends Controller
                 'required',
                 'email',
                 'max:255',
-                'unique:peserta_magang,email',
+                function ($attribute, $value, $fail) {
+                    if (is_string($value) && $this->emailAlreadyRegistered($value)) {
+                        $fail(self::DUPLICATE_EMAIL_MESSAGE);
+                    }
+                },
             ],
             'password' => [
                 'required',
                 'confirmed',
-                Password::min(8),
+                Password::min(8)->rules([
+                    'regex:/[A-Z]/',
+                    'regex:/[a-z]/',
+                    'regex:/[0-9]/',
+                    'regex:/[\p{P}\p{S}]/u',
+                ]),
             ],
+        ], [
+            'nik.regex' => 'NIK harus terdiri dari tepat 16 digit angka (0–9).',
+            'no_telepon.regex' => 'Nomor WhatsApp/Telepon harus terdiri dari 10 sampai 13 digit angka (0–9).',
         ]);
 
-        $peserta = PesertaMagang::create([
-            'nama' => $validated['nama'],
-            'nik' => $validated['nik'],
-            'no_telepon' => $validated['no_telepon'],
+        try {
+            $peserta = PesertaMagang::create([
+                'nama' => $validated['nama'],
+                'nik' => $validated['nik'],
+                'no_telepon' => $validated['no_telepon'],
 
-            'provinsi' => $validated['provinsi'] ?? null,
-            'kabupaten_kota' => $validated['kabupaten_kota'] ?? null,
-            'kecamatan' => $validated['kecamatan'] ?? null,
-            'kelurahan' => $validated['kelurahan'] ?? null,
-            'alamat' => $validated['alamat'] ?? null,
+                'provinsi' => $validated['provinsi'] ?? null,
+                'kabupaten_kota' => $validated['kabupaten_kota'] ?? null,
+                'kecamatan' => $validated['kecamatan'] ?? null,
+                'kelurahan' => $validated['kelurahan'] ?? null,
+                'alamat' => $validated['alamat'] ?? null,
 
-            'jenjang_pendidikan' => $validated['jenjang_pendidikan'] ?? null,
-            'nama_instansi' => $validated['nama_instansi'] ?? null,
-            'jurusan' => $validated['jurusan'] ?? null,
-            'nomor_induk' => $validated['nomor_induk'] ?? null,
+                'jenjang_pendidikan' => $validated['jenjang_pendidikan'] ?? null,
+                'nama_instansi' => $validated['nama_instansi'] ?? null,
+                'jurusan' => $validated['jurusan'] ?? null,
+                'nomor_induk' => $validated['nomor_induk'] ?? null,
 
-            'email' => $validated['email'],
-            'password' => $validated['password'],
-            'status_akun' => 'Aktif',
-            'created_at' => now(),
-        ]);
+                'email' => $validated['email'],
+                'password' => $validated['password'],
+                'status_akun' => 'Aktif',
+                'created_at' => now(),
+            ]);
+        } catch (QueryException $exception) {
+            if ($this->emailAlreadyRegistered($validated['email'])) {
+                throw ValidationException::withMessages([
+                    'email' => self::DUPLICATE_EMAIL_MESSAGE,
+                ]);
+            }
+
+            throw $exception;
+        }
 
         Auth::guard('peserta')->login($peserta);
 
         $request->session()->regenerate();
 
         return redirect()->route('peserta.dashboard');
+    }
+
+    private function emailAlreadyRegistered(string $email): bool
+    {
+        return DB::table('peserta_magang')
+            ->whereRaw('LOWER(email) = LOWER(?)', [$email])
+            ->exists();
     }
 
     /**

@@ -273,6 +273,30 @@
             padding-left: 18px;
         }
 
+        .login-status {
+            margin-bottom: 16px;
+            padding: 10px 12px;
+            border: 1px solid #a7e3c0;
+            border-radius: 8px;
+            background: #e9f9ef;
+            color: #15803d;
+            font-size: 12px;
+        }
+
+        .forgot-password-link {
+            align-self: flex-end;
+            margin-top: -6px;
+            color: var(--blue);
+            font-size: 11px;
+            font-weight: 600;
+            text-decoration: none;
+        }
+
+        .forgot-password-link:hover {
+            color: var(--blue-hover);
+            text-decoration: underline;
+        }
+
         /* COPYRIGHT */
         .login-copyright {
             margin: 22px 0 auto;
@@ -358,6 +382,10 @@
                         </p>
                     </div>
 
+                    @if (session('status'))
+                        <div class="login-status">{{ session('status') }}</div>
+                    @endif
+
                     <!-- PESAN ERROR -->
                     @if ($errors->any())
                         <div class="login-error">
@@ -429,6 +457,11 @@
 
                             </div>
                         </div>
+
+                        <a class="forgot-password-link"
+                           href="{{ route('password.request', ['from' => 'petugas']) }}">
+                            Lupa kata sandi?
+                        </a>
 
                         <button
                             type="submit"
